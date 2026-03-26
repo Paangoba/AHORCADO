@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🛡️ Ahorcado SST - 3 Intentos</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #333;
+            position: relative;
+        }
+        .pantalla {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100vh;
+            background: rgba(0,0,0,0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .pantalla.hidden { display: none; }
+        .game-container {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            display: none;
+            position: relative;
+            margin-bottom: 80px;
+        }
+        .game-container.visible { display: block; }
+        h1 { color: #2c3e50; margin-bottom: 15px; font-size: 2.2em; }
+        .input-nombre {
+            padding: 15px 25px; font-size: 1.2em;
+            border: 3px solid #3498db; border-radius: 25px;
+            width: 280px; max-width: 90%; text-align: center;
+            margin-bottom: 20px;
+        }
+        .input-nombre:focus { 
+            outline: none; border-color: #27ae60; 
+            box-shadow: 0 0 15px rgba(39,174,96,0.3);
+        }
+        .btn-jugar {
+            padding: 15px 35px; border: none; border-radius: 30px;
+            font-size: 1.2em; background: linear-gradient(45deg, #27ae60, #2ecc71);
+            color: white; font-weight: bold; cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-jugar:hover { transform: scale(1.05); }
+        .game-info {
+            display: flex; justify-content: space-around;
+            padding: 15px; background: #ecf0f1;
+            border-radius: 15px; margin-bottom: 20px;
+            font-weight: bold; font-size: 1.1em;
+        }
+        .ahorcado {
+            border: 4px solid #34495e; border-radius: 15px;
+            margin: 20px auto; max-width: 280px;
+        }
+        .palabra {
+            font-size: 2.5em; font-weight: bold;
+            letter-spacing: 8px; margin: 25px 0;
+            color: #2c3e50; min-height: 60px;
+        }
+        .letras {
+            display: grid; grid-template-columns: repeat(7, 1fr);
+            gap: 10px; max-width: 420px; margin: 25px auto;
+        }
+        .letra-btn {
+            width: 50px; height: 50px;
+            border: 3px solid #bdc3c7; border-radius: 10px;
+            font-size: 1.5em; font-weight: bold;
+            cursor: pointer; background: white;
+            transition: all 0.3s;
+        }
+        .letra-btn:hover:not(.usada) { 
+            transform: scale(1.1); border-color: #3498db;
+            background: #3498db; color: white;
+        }
+        .letra-btn.usada { 
+            background: #95a5a6; cursor: not-allowed; opacity: 0.6;
+        }
+        .letra-btn.correcta { 
+            background: #2b9155; color: white; border-color: #229954;
+        }
+        .letra-btn.erronea { 
+            background: #e74c3c; color: white; border-color: #c0392b;
+        }
+        .mensaje {
+            font-size: 1.4em; margin: 20px 0;
+            padding: 15px; border-radius: 12px;
+            font-weight: bold; min-height: 50px;
+        }
+        .final-result {
+            background: linear-gradient(45deg, #f39c12, #e67e22);
+            color: white; padding: 25px; border-radius: 20px;
+            margin: 20px 0; font-size: 1.3em;
+        }
+        .btn-reiniciar {
+            padding: 15px 30px; border: none; border-radius: 25px;
+            font-size: 1.1em; background: linear-gradient(45deg, #e74c3c, #c0392b);
+            color: white; font-weight: bold; cursor: pointer;
+            margin-top: 20px; transition: all 0.3s;
+        }
+        .btn-reiniciar:hover { transform: scale(1.05); }
+        .progreso { 
+            background: #e8f5e8; padding: 10px; 
+            border-radius: 10px; margin: 10px 0;
+            font-weight: bold; color: #27ae60;
+        }
+        
+        /* Estilos del pie de página */
+        .footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            color: white;
+            text-align: center;
+            padding: 12px 20px;
+            font-size: 0.9em;
+            z-index: 2000;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .footer p {
+            margin: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .footer .creator {
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
+        }
+        
+        .footer .heart {
+            color: #ff6b6b;
+            animation: pulse 1.5s ease infinite;
+        }
+        
+        .footer .version {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-family: monospace;
+        }
+        
+        .footer .separator {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 1.2em;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+        
+        @media (max-width: 480px) {
+            .letras { grid-template-columns: repeat(6, 1fr); }
+            .letra-btn { width: 45px; height: 45px; font-size: 1.3em; }
+            .footer { padding: 8px 12px; font-size: 0.75em; }
+            .footer-content { gap: 10px; }
+            .game-container { margin-bottom: 70px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Inicio -->
+    <div class="pantalla" id="inicio">
+        <h1>🛡️ AHORCADO SST</h1>
+        <p style="color: white; margin-bottom: 30px; font-size: 1.1em;">
+            Seguridad y Salud en el Trabajo
+        </p>
+        <input type="text" class="input-nombre" id="nombreJugador" 
+               placeholder="👤 Tu nombre" maxlength="15" autofocus>
+        <br><br>
+        <button class="btn-jugar" onclick="empezar()">🚀 ¡JUGAR!</button>
+    </div>
+
+    <!-- Juego -->
+    <div class="game-container" id="juego">
+        <h1 id="saludo"></h1>
+        
+        <div class="game-info">
+            <div>⏱️ <span id="tiempo">00:00</span></div>
+            <div>❤️ <span id="intentos">3</span> intentos</div>
+            <div id="palabraActual">Palabra 1</div>
+        </div>
+
+        <div class="progreso">
+            ✅ <span id="palabrasCorrectas">0</span> | ❌ <span id="palabrasFallidas">0</span>
+        </div>
+
+        <canvas id="ahorcado" class="ahorcado" width="280" height="220"></canvas>
+
+        <div class="palabra" id="palabra">_ _ _ _</div>
+        <div class="mensaje" id="mensaje">¡Elige una letra!</div>
+
+        <div class="letras" id="letras"></div>
+
+        <div id="final" style="display: none;">
+            <div class="final-result">
+                <div style="font-size: 1.5em; margin-bottom: 10px;">
+                    <strong id="nombreFinal"></strong>
+                </div>
+                <div>🏆 <strong id="puntajeFinal">0</strong> PUNTOS</div>
+                <div>⏱️ Tiempo total: <span id="tiempoTotal">00:00</span></div>
+                <div>📊 <span id="resumen"></span></div>
+            </div>
+            <button class="btn-reiniciar" onclick="reiniciar()">🔄 Jugar Nuevamente</button>
+        </div>
+    </div>
+    
+    <!-- Pie de página con créditos -->
+    <div class="footer">
+        <div class="footer-content">
+            <p>🎮 <strong>Ahorcado SST</strong> | v1.0</p>
+            <span class="separator">•</span>
+            <p>✍️ Creado por: <span class="creator">PAOLA GOMEZ</span></p>
+            <span class="separator">•</span>
+            <p>📅 2026 | Seguridad y Salud en el Trabajo</p>
+            <span class="separator">•</span>
+            <p><span class="heart">❤️</span> Especial SST</p>
+            <span class="separator">•</span>
+            <span class="version">🎯  palabras técnicas</span>
+        </div>
+    </div>
+
+    <script>
+        const palabrasSST = ["ARNES","CASCO","GUANTES","BOTAS","GAFAS","TAPONES","MASCARILLA","EXTINTOR","EVACUACION","PRIMEROSAUXILIOS","RIESGO","PELIGRO","PREVENCION","PROTECCION","INSPECCION","CAPACITACION","EPP","MATRIZIPER","ACCIDENTE","INCIDENTE"];
+
+        let nombre = '';
+        let palabraSecreta = '';
+        let mostrada = [];
+        let letrasUsadas = new Set();
+        let intentosRestantes = 3;
+        let palabrasCorrectas = 0;
+        let palabrasFallidas = 0;
+        let tiempoInicioGlobal = 0;
+        let puntaje = 0;
+        let juegoFinalizado = false;
+        let letrasErroneas = 0; // Para dibujar ahorcado PROGRESIVO
+
+        const canvas = document.getElementById('ahorcado');
+        const ctx = canvas.getContext('2d');
+
+        // INICIO
+        document.getElementById('nombreJugador').addEventListener('keypress', e => {
+            if (e.key === 'Enter') empezar();
+        });
+
+        function empezar() {
+            nombre = document.getElementById('nombreJugador').value.trim() || 'Anónimo';
+            if (!nombre) return alert('⚠️ Escribe tu nombre');
+            
+            document.getElementById('inicio').classList.add('hidden');
+            document.getElementById('juego').classList.add('visible');
+            document.getElementById('saludo').textContent = `¡Hola ${nombre}!`;
+            
+            tiempoInicioGlobal = Date.now();
+            reiniciarPalabra();
+        }
+
+        // REINICIAR PALABRA (nuevo intento)
+        function reiniciarPalabra() {
+            palabraSecreta = palabrasSST[Math.floor(Math.random() * palabrasSST.length)];
+            mostrada = Array(palabraSecreta.length).fill('_');
+            letrasUsadas.clear();
+            letrasErroneas = 0; // RESET AHORCADO
+            
+            document.getElementById('palabraActual').textContent = `Palabra ${palabrasCorrectas + palabrasFallidas + 1}`;
+            actualizarPantalla();
+            dibujarAhorcado();
+            crearBotones();
+            document.getElementById('mensaje').textContent = '¡Adivina la palabra SST!';
+            document.getElementById('mensaje').style.background = '';
+        }
+
+        // BOTONES LETRAS
+        function crearBotones() {
+            const letras = document.getElementById('letras');
+            letras.innerHTML = '';
+            for (let i = 65; i <= 90; i++) {
+                const letra = String.fromCharCode(i);
+                const btn = document.createElement('button');
+                btn.className = 'letra-btn';
+                btn.textContent = letra;
+                btn.onclick = () => seleccionarLetra(letra);
+                letras.appendChild(btn);
+            }
+        }
+
+        function seleccionarLetra(letra) {
+            if (letrasUsadas.has(letra) || juegoFinalizado) return;
+            
+            const btn = event.target;
+            letrasUsadas.add(letra);
+            btn.classList.add('usada');
+
+            if (palabraSecreta.includes(letra)) {
+                // ✅ LETRA CORRECTA
+                btn.classList.add('correcta');
+                revelarLetra(letra);
+                
+                // ¿Palabra completa?
+                if (!mostrada.includes('_')) {
+                    setTimeout(palabraGanada, 500);
+                }
+            } else {
+                // ❌ LETRA ERRÓNEA
+                btn.classList.add('erronea');
+                letrasErroneas++;
+                dibujarAhorcado();
+                
+                // ¿Ahorcado completo? (6 errores = palabra fallida)
+                if (letrasErroneas >= 6) {
+                    setTimeout(palabraFallida, 800);
+                }
+            }
+        }
+
+        function revelarLetra(letra) {
+            for (let i = 0; i < palabraSecreta.length; i++) {
+                if (palabraSecreta[i] === letra) {
+                    mostrada[i] = letra;
+                }
+            }
+            document.getElementById('palabra').textContent = mostrada.join(' ');
+        }
+
+        // PALABRA GANADA ✅
+        function palabraGanada() {
+            const tiempoPalabra = Math.floor((Date.now() - tiempoInicioGlobal) / 1000);
+            const bonus = Math.max(0, 45 - tiempoPalabra) * 15;
+            puntaje += 250 + bonus;
+            
+            palabrasCorrectas++;
+            
+            document.getElementById('mensaje').innerHTML = 
+                `🎉 ¡${palabraSecreta.toUpperCase()}! (+${Math.round(250 + bonus)} pts)<br>¡Siguiente palabra!`;
+            document.getElementById('mensaje').style.background = '#d4edda';
+            document.getElementById('palabrasCorrectas').textContent = palabrasCorrectas;
+            
+            setTimeout(reiniciarPalabra, 2000);
+        }
+
+        // PALABRA FALLIDA ❌ (6 letras erróneas)
+        function palabraFallida() {
+            palabrasFallidas++;
+            intentosRestantes--;
+            
+            document.getElementById('palabrasFallidas').textContent = palabrasFallidas;
+            document.getElementById('intentos').textContent = intentosRestantes;
+            
+            document.getElementById('mensaje').innerHTML = 
+                `💀 Fallaste (${palabraSecreta.toUpperCase()})<br>Intentos: ${intentosRestantes}`;
+            document.getElementById('mensaje').style.background = '#f8d7da';
+            
+            if (intentosRestantes > 0) {
+                setTimeout(reiniciarPalabra, 2500);
+            } else {
+                setTimeout(finalizarJuego, 2500);
+            }
+        }
+
+        // JUEGO TERMINADO
+        function finalizarJuego() {
+            juegoFinalizado = true;
+            const tiempoFinal = Math.floor((Date.now() - tiempoInicioGlobal) / 1000);
+            
+            document.getElementById('letras').style.pointerEvents = 'none';
+            document.getElementById('letras').style.opacity = '0.5';
+            document.getElementById('final').style.display = 'block';
+            
+            document.getElementById('nombreFinal').textContent = nombre;
+            document.getElementById('puntajeFinal').textContent = puntaje;
+            document.getElementById('tiempoTotal').textContent = formatTiempo(tiempoFinal);
+            document.getElementById('resumen').textContent = 
+                `${palabrasCorrectas} ✓ | ${palabrasFallidas} ✗`;
+        }
+
+        function actualizarPantalla() {
+            document.getElementById('palabra').textContent = mostrada.join(' ');
+        }
+
+        // AHORCADO PROGRESIVO (se dibuja por letra errónea)
+        function dibujarAhorcado() {
+            ctx.clearRect(0, 0, 280, 220);
+            ctx.lineWidth = 5; ctx.strokeStyle = '#34495e';
+            ctx.lineCap = 'round';
+
+            // 1. Poste (siempre)
+            ctx.beginPath();
+            ctx.moveTo(50, 200); ctx.lineTo(50, 30);
+            ctx.lineTo(180, 30); ctx.lineTo(180, 50);
+            ctx.stroke();
+
+            // 2. Cabeza (1 error)
+            if (letrasErroneas >= 1) {
+                ctx.beginPath();
+                ctx.arc(180, 75, 18, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // 3. Cuerpo (2 errores)
+            if (letrasErroneas >= 2) {
+                ctx.beginPath();
+                ctx.moveTo(180, 93); ctx.lineTo(180, 135);
+                ctx.stroke();
+            }
+
+            // 4. Brazo izquierdo (3 errores)
+            if (letrasErroneas >= 3) {
+                ctx.beginPath();
+                ctx.moveTo(180, 110); ctx.lineTo(162, 125);
+                ctx.stroke();
+            }
+
+            // 5. Brazo derecho (4 errores)
+            if (letrasErroneas >= 4) {
+                ctx.beginPath();
+                ctx.moveTo(180, 110); ctx.lineTo(198, 125);
+                ctx.stroke();
+            }
+
+            // 6. Pierna izquierda (5 errores)
+            if (letrasErroneas >= 5) {
+                ctx.beginPath();
+                ctx.moveTo(180, 135); ctx.lineTo(167, 165);
+                ctx.stroke();
+            }
+
+            // 7. Pierna derecha (6 errores = MUERTE)
+            if (letrasErroneas >= 6) {
+                ctx.beginPath();
+                ctx.moveTo(180, 135); ctx.lineTo(193, 165);
+                ctx.stroke();
+                // Cara triste
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath();
+                ctx.arc(172, 72, 3, 0, Math.PI * 2);
+                ctx.arc(188, 72, 3, 0, Math.PI * 2);
+                ctx.arc(180, 82, 6, 0, Math.PI);
+                ctx.fill();
+            }
+        }
+
+        // TIEMPO GLOBAL
+        setInterval(() => {
+            if (!juegoFinalizado && tiempoInicioGlobal > 0) {
+                const t = Math.floor((Date.now() - tiempoInicioGlobal) / 1000);
+                document.getElementById('tiempo').textContent = formatTiempo(t);
+            }
+        }, 1000);
+
+        function formatTiempo(s) {
+            const m = Math.floor(s / 60);
+            const ss = s % 60;
+            return `${m}:${ss.toString().padStart(2,'0')}`;
+        }
+
+        function reiniciar() {
+            location.reload();
+        }
+
+        console.log('✅ Ahorcado SST CORREGIDO - Listo!');
+    </script>
+</body>
+</html>
